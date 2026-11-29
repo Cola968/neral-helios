@@ -1,11 +1,13 @@
-"""CPU-only unit tests for Web Engine V5 skeletons and logic.
+"""CPU-only unit tests for Web Engine V5.
 
-These tests do not perform real network calls. Provider integration is covered
-by the parallel_provider_search function which can be mocked.
+No real network calls. Covers routing, privacy, planning, rate limiter
+and ranking.
 """
 import unittest
 
 from neral_web_engine_v5 import AdaptiveRouter, QueryPlanner, WebEngineV5
+from neral_web_engine_v5.providers import ProviderRateLimiter
+from neral_web_engine_v5.ranking import bm25_score, rank_results
 
 
 class TestAdaptiveRouter(unittest.TestCase):
@@ -26,8 +28,12 @@ class TestAdaptiveRouter(unittest.TestCase):
 
     def test_longer_questions_allowed(self):
         long_q = "Schreibe eine Analyse zur aktuellen Entwicklung von Condor und welche Langstrecken sich bis 2030 ergeben könnten."
-        # Should not be blocked solely because of the word "Schreibe"
         self.assertTrue(self.router.needs_search(long_q))
+
+    def test_followup_with_context(self):
+        self.assertTrue(
+            self.router.needs_search("Und was ist mit Condor?", conversation_context="Flughafen BER News")
+        )
 
 
 class TestQueryPlanner(unittest.TestCase):
@@ -55,6 +61,29 @@ class TestWebEngineV5(unittest.TestCase):
         engine = WebEngineV5()
         result = engine.research("aktuelle Nachrichten zur KI", benchmark=True)
         self.assertEqual(result["status"], "skipped")
+
+
+class TestRateLimiter(unittest.TestCase):
+    def test_allows_within_limit(self):
+        limiter = ProviderRateLimiter(max_calls=2, window_s=60.0)
+        self.assertTrue(limiter.acquire())
+        self.assertTrue(limiter.acquire())
+        self.assertFalse(limiter.acquire())
+
+
+class TestRanking(unittest.TestCase):
+    def test_bm25_prefers_relevant(self):
+        score_relevant = bm25_score("Berlin Flughafen", "Der Flughafen Berlin Brandenburg hat neue Passagierzahlen")
+        score_irrelevant = bm25_score("Berlin Flughafen", "Python ist eine Programmiersprache")
+        self.assertGreater(score_relevant, score_irrelevant)
+
+    def test_rank_results_orders_by_score(self):
+        hits = [
+            {"title": "Python Tutorial", "snippet": "Learn Python programming", "published_at": None},
+            {"title": "BER Passagierzahlen 2025", "snippet": "Flughafen Berlin Brandenburg", "published_at": None},
+        ]
+        ranked = rank_results("BER Flughafen Passagierzahlen", hits)
+        self.assertEqual(ranked[0]["title"], "BER Passagierzahlen 2025")
 
 
 if __name__ == "__main__":
