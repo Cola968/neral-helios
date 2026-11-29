@@ -1,4 +1,4 @@
-"""Parallel orchestrator using independent providers and shared ResearchBudget."""
+"""Parallel orchestrator with better deadline enforcement."""
 from __future__ import annotations
 
 import time
@@ -10,8 +10,6 @@ from .providers import PROVIDER_FUNCS, ProviderResult
 
 
 class ParallelSearchOrchestrator:
-    """Run independent providers under a shared budget and absolute deadline."""
-
     def __init__(self, budget: ResearchBudget):
         self.budget = budget
 
@@ -40,10 +38,10 @@ class ParallelSearchOrchestrator:
                     break
                 futures[pool.submit(PROVIDER_FUNCS[prov], q, self.budget)] = (q, prov)
 
-            # Collect until deadline
+            deadline = self.budget.deadline
             try:
-                for future in as_completed(futures, timeout=self.budget.time_left() + 0.1):
-                    if self.budget.is_cancelled():
+                for future in as_completed(futures, timeout=max(0.1, self.budget.time_left())):
+                    if time.monotonic() >= deadline or self.budget.is_cancelled():
                         break
                     try:
                         result = future.result(timeout=0.05)
@@ -51,14 +49,15 @@ class ParallelSearchOrchestrator:
                     except Exception as exc:  # noqa: BLE001
                         q, prov = futures[future]
                         all_results.append(
-                            ProviderResult(prov, q, [], 0.0, type(exc).__name__, 0)
+                            ProviderResult(prov, q, [], 0.0, type(exc).__name__, 0, "exception")
                         )
             except Exception:
                 self.budget.cancel()
 
-            # Best-effort cancel of remaining futures
+            # Cancel remaining futures (best effort; running threads may finish)
             for future in futures:
-                future.cancel()
+                if not future.done():
+                    future.cancel()
 
         seen = set()
         merged: List[Dict[str, Any]] = []
