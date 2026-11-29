@@ -5,12 +5,12 @@ All public search traffic remains subject to the existing privacy and
 benchmark-isolation gates.
 """
 
-from .router import AdaptiveRouter
+from .engine import WebEngineV5
 from .planner import QueryPlanner
-from .orchestrator import ParallelSearchOrchestrator
+from .router import AdaptiveRouter
 
 __all__ = [
+    "WebEngineV5",
     "AdaptiveRouter",
     "QueryPlanner",
-    "ParallelSearchOrchestrator",
 ]
