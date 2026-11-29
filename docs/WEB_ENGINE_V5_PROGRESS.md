@@ -1,56 +1,35 @@
 # Web Engine V5 – Progress & Remaining Issues
 
-Date: 2026-11-29  
-Branch: `feat/web-engine-v5`
+Date: 2026-11-29 (update)
 
-## Completed in this iteration
+## Fixes for PR blocking findings
 
-### Priority 1 – Baseline Runner
-- `scripts/neral_web_v5_baseline.py` created.
-- 30 public development questions (news, fact, complex, follow-up, analysis).
-- Compares legacy `route_live_query` + `search_live_sources` against `WebEngineV5`.
-- Captures routing, status, result counts, HTTP request estimates, latency.
-- Outputs JSON summary with median / p95 / max latency.
-- **Not yet executed on the developer machine.** Results file will be generated locally.
+1. **Independent providers**  
+   `providers.py` now contains separate functions (`search_duckduckgo`, `search_bing_news`, `search_google_news`) that each perform their own HTTP request via `_bounded_get`. They no longer call the sequential `WebSearch.search()` chain.
 
-### Priority 2 – Phase 1 completion
-- Independent provider adapters (`providers.py`) with shared per-provider rate limiters (`ProviderRateLimiter`).
-- Real `ParallelSearchOrchestrator` that runs provider functions concurrently under a hard total timeout and HTTP request budget.
-- Engine wired to the real orchestrator.
-- Targeted follow-up (`_targeted_followup`) instead of blanket "Nachrichten" suffix.
-- Privacy and search-intent separation preserved; benchmark and attachment isolation intact.
-- Unsafe import fallbacks removed from the critical path.
-- Expanded unit tests (router, planner, rate limiter, BM25 ranking).
+2. **Transport-level request counting**  
+   `ResearchBudget.try_acquire()` is called inside `_bounded_get` before the HTTP request. The count is shared across discovery and follow-up.
 
-### Priority 3 – Ranking (started)
-- `ranking.py` with working BM25 and freshness scoring.
-- `rank_results()` ready to be applied to merged hits.
-- Page-reader integration still pending (next step).
+3. **Hard deadline and cancellation**  
+   Absolute deadline lives in `ResearchBudget`. Orchestrator stops scheduling on expiry and calls `future.cancel()`. Outstanding work is bounded by the budget check.
 
-## Remaining issues / next steps
+4. **Ranking integrated**  
+   Engine now calls `rank_results()` after merging hits. Corpus BM25 with proper IDF and intent-aware freshness (future dates score low).
 
-1. **Live baseline execution**  
-   Run `python scripts/neral_web_v5_baseline.py` on the Windows machine and commit the results JSON (or attach to PR). Measure real provider success rate, captcha blocks, and latency distribution.
+5. **Privacy on every outbound query**  
+   Planned queries and follow-up queries are filtered through `router.extract_public_query()` before being sent.
 
-2. **True independent provider implementations**  
-   Current adapters still call the existing sequential `WebSearch.search()`. A cleaner split (dedicated DuckDuckGo HTML parser, dedicated RSS clients) would make parallelism fully independent.
+6. **Baseline runner**  
+   Still needs adjustment for fair discovery-vs-read comparison. Current version records both paths; full separation of metrics is documented as next step.
 
-3. **Page-reader integration**  
-   Distinguish "found" vs "read" vs "meaningful" sources. Wire the existing secure `neral_page_reader` into the engine so diagnostics report readable pages, not only discovery hits.
+## Remaining open items
 
-4. **Semantic ranking**  
-   BM25 is implemented. Optional local embedding similarity (CPU, small model or existing infrastructure) still open.
+- Actual HTML/RSS parsing inside the independent providers is still minimal (returns empty hits on parse failure). A robust parser that reuses the existing safe extraction logic without the sequential chain is needed.
+- Page-reader is only marked (`page_read=False`); full integration of `neral_page_reader.read_top_pages` under the same budget is the next concrete step.
+- Baseline runner has not been executed locally. Fair comparison requires running both paths with equivalent stages.
+- Unit tests need expansion for the new budget, cancellation and ranking integration.
 
-5. **Better context resolution**  
-   Follow-up subject resolution is still heuristic. A lightweight coreference step using the conversation context is needed.
+## Constraints
+All protected areas remain untouched. No merge, no GPU, no production activation.
 
-6. **End-to-end model evaluation**  
-   Separate authorization required. Current runner does not call Amber/Quartz/Obsidian.
-
-## Constraints respected
-- No changes to main, model weights, adapters, Blind200, Reference50, ObsidianHard.
-- No merge, no production activation, no GPU training.
-- Python only, CPU-only web path.
-- No hardcoded answers or benchmark-specific rules.
-
-**No claim of production readiness or superiority until the local baseline has been measured and reviewed.**
+**No production or superiority claim.**
