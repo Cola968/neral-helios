@@ -1,69 +1,65 @@
-"""Real parallel search orchestrator for Web Engine V5."""
+"""Parallel orchestrator using independent providers and shared ResearchBudget."""
 from __future__ import annotations
 
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FutureTimeout
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Any, Dict, List
 
+from .budget import ResearchBudget
 from .providers import PROVIDER_FUNCS, ProviderResult
 
 
 class ParallelSearchOrchestrator:
-    """Run independent providers in parallel under a hard time and request budget."""
+    """Run independent providers under a shared budget and absolute deadline."""
 
-    def __init__(self, max_http_requests: int = 12, total_timeout_s: float = 12.0):
-        self.max_http_requests = max_http_requests
-        self.total_timeout_s = total_timeout_s
+    def __init__(self, budget: ResearchBudget):
+        self.budget = budget
 
-    def search(
-        self,
-        queries: List[str],
-        *,
-        providers: List[str] | None = None,
-    ) -> Dict[str, Any]:
-        """Execute queries × providers in parallel, respect budget and deadline."""
-        if not queries:
+    def search(self, queries: List[str]) -> Dict[str, Any]:
+        if not queries or self.budget.is_cancelled():
             return {
                 "status": "empty",
                 "results": [],
-                "diagnostics": {"reason": "no_queries", "http_requests": 0},
+                "diagnostics": {"http_requests": self.budget.used, "reason": "cancelled_or_empty"},
             }
 
-        providers = providers or list(PROVIDER_FUNCS.keys())
         start = time.monotonic()
         all_results: List[ProviderResult] = []
-        http_used = 0
 
         tasks = []
         for query in queries:
-            for provider in providers:
-                if provider not in PROVIDER_FUNCS:
-                    continue
+            for provider in PROVIDER_FUNCS:
+                if self.budget.remaining_requests() <= 0:
+                    break
                 tasks.append((query, provider))
 
-        # Cap by remaining budget
-        tasks = tasks[: self.max_http_requests]
-
         with ThreadPoolExecutor(max_workers=min(6, len(tasks) or 1)) as pool:
-            futures = {
-                pool.submit(PROVIDER_FUNCS[prov], q): (q, prov)
-                for q, prov in tasks
-            }
+            futures = {}
+            for q, prov in tasks:
+                if self.budget.is_cancelled() or self.budget.remaining_requests() <= 0:
+                    break
+                futures[pool.submit(PROVIDER_FUNCS[prov], q, self.budget)] = (q, prov)
+
+            # Collect until deadline
             try:
-                for future in as_completed(futures, timeout=self.total_timeout_s):
+                for future in as_completed(futures, timeout=self.budget.time_left() + 0.1):
+                    if self.budget.is_cancelled():
+                        break
                     try:
-                        result = future.result(timeout=0.1)
+                        result = future.result(timeout=0.05)
                         all_results.append(result)
-                        http_used += result.http_requests
                     except Exception as exc:  # noqa: BLE001
                         q, prov = futures[future]
                         all_results.append(
                             ProviderResult(prov, q, [], 0.0, type(exc).__name__, 0)
                         )
-            except FutureTimeout:
-                pass  # deadline reached; return what we have
+            except Exception:
+                self.budget.cancel()
 
-        # Merge and deduplicate
+            # Best-effort cancel of remaining futures
+            for future in futures:
+                future.cancel()
+
         seen = set()
         merged: List[Dict[str, Any]] = []
         for pr in all_results:
@@ -77,10 +73,10 @@ class ParallelSearchOrchestrator:
             "status": "ok" if merged else "empty",
             "results": merged,
             "diagnostics": {
-                "http_requests": http_used,
+                "http_requests": self.budget.used,
                 "providers_contacted": list({pr.provider for pr in all_results}),
                 "elapsed_s": round(time.monotonic() - start, 3),
                 "provider_details": [pr.to_dict() for pr in all_results],
-                "deadline_hit": (time.monotonic() - start) >= self.total_timeout_s - 0.05,
+                "cancelled": self.budget.is_cancelled(),
             },
         }
