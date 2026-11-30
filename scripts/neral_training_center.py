@@ -92,7 +92,7 @@ class TrainingCenterSession:
         self.managed_pause=managed_pause
         self.ready=self.out/f"training_center.ready.{uuid.uuid4().hex}"
         self.error=self.out/f"training_center_ui_error.{uuid.uuid4().hex}.txt"
-        self.clock=clock; self.started=None; self.elapsed_offset=0.0; self.examples=0; self.tokens=0; self.lock=threading.Lock(); self.pause_pending=False
+        self.clock=clock; self.started=None; self.start_step=0; self.start_tokens=0; self.elapsed_offset=0.0; self.examples=0; self.tokens=0; self.lock=threading.Lock(); self.pause_pending=False
         self._recover_progress()
     def _recover_progress(self):
         if not self.events.is_file():return
@@ -104,7 +104,7 @@ class TrainingCenterSession:
                 self.tokens=max(self.tokens,int(e.get("tokens_processed",0)))
             self.elapsed_offset=max(self.elapsed_offset,number(e.get("elapsed_seconds")) or 0.0)
     def elapsed(self):
-        return self.elapsed_offset+(max(0,self.clock()-self.started) if self.started else 0.0)
+        return self.elapsed_offset+(max(0,self.clock()-self.started) if self.started is not None else 0.0)
     def emit(self,kind,**values):
         e={"timestamp":now_iso(),"kind":kind,**values}; line=json.dumps(e,ensure_ascii=False,sort_keys=True,allow_nan=False)+"\n"
         with self.lock:
@@ -123,26 +123,41 @@ class TrainingCenterSession:
         return self.emit("benchmark",name=name,correct=correct,total=total,
                          accuracy=correct/total,suite_sha256=suite_sha256,
                          model_id=model_id,details=details or {})
-    def begin(self,steps,epochs):
+    def begin(self,steps,epochs,*,start_step=0,model_id=None):
+        if self.started is not None:
+            self.elapsed_offset=self.elapsed()
         self.started=self.clock()
+        self.start_step=start_step
+        self.start_tokens=self.tokens
         cp="Waiting for first checkpoint" if self.pause_resume_enabled else "Disabled: no checkpoint policy for this run"
-        self.emit("status",status="training",total_steps=steps,total_examples=self.total_examples,epochs=epochs,
-                  pause_resume_enabled=self.pause_resume_enabled,checkpoint_status=cp,managed_pause=self.managed_pause)
+        if start_step and self.pause_resume_enabled:
+            cp=f"Verified resume boundary: step {start_step}"
+        self.emit("status",status="training",global_step=start_step,total_steps=steps,total_examples=self.total_examples,epochs=epochs,
+                  pause_resume_enabled=self.pause_resume_enabled,checkpoint_status=cp,managed_pause=self.managed_pause,model_id=model_id)
         self.log("Optimizer training started.")
+    def suspend_clock(self):
+        self.elapsed_offset=self.elapsed()
+        self.started=None
+    def active_seconds(self):
+        return max(0,self.clock()-self.started) if self.started is not None else None
+    def measured_token_rate(self):
+        active=self.active_seconds()
+        return (self.tokens-self.start_tokens)/active if active and self.tokens>self.start_tokens else None
     def record_batch(self,n_examples,n_tokens):
         if n_examples<0 or n_tokens<0: raise ValueError("Negative batch count")
         self.examples+=n_examples; self.tokens+=n_tokens
         elapsed=self.elapsed()
         self.emit("batch_progress",examples_processed=self.examples,total_examples=self.total_examples,
-                  tokens_processed=self.tokens,tokens_per_second=(self.tokens/elapsed if elapsed>0 else None),elapsed_seconds=elapsed)
+                  tokens_processed=self.tokens,tokens_per_second=self.measured_token_rate(),elapsed_seconds=elapsed)
     def metrics(self,step,total,epoch,logs=None):
-        elapsed=self.elapsed() if self.started else (self.elapsed_offset or None)
+        from scripts.neral_training_progress import estimate_remaining
+        elapsed=self.elapsed() if self.started is not None else (self.elapsed_offset or None)
         progress=min(100,max(0,100*step/total)) if total and total>0 else None
-        eta=0.0 if total and step>=total else (elapsed*(total-step)/step if elapsed is not None and step>0 and total else None)
+        eta=estimate_remaining(step,total,self.start_step,self.active_seconds())
         d=logs or {}
         return {"progress_percent":progress,"epoch":number(epoch),"global_step":step,"total_steps":total,
             "examples_processed":self.examples,"total_examples":self.total_examples,"tokens_processed":self.tokens,
-            "tokens_per_second":self.tokens/elapsed if elapsed else None,"elapsed_seconds":elapsed,"eta_seconds":eta,
+            "tokens_per_second":self.measured_token_rate(),"elapsed_seconds":elapsed,"eta_seconds":eta,
             "loss":number(d.get("loss")),"learning_rate":number(d.get("learning_rate")),
             "gradient_norm":number(d.get("grad_norm",d.get("gradient_norm"))),
             "eval_loss":number(d.get("eval_loss")),"gpu":sample_gpu()}
@@ -240,7 +255,7 @@ class App:
     def __init__(self,events,control,ready,error,*,cpu_only=False):
         self.events=events; self.control=control; self.ready=ready; self.error=error; self.offset=0; self.pending=b""; self.data={}
         self.telemetry=GpuTelemetrySampler()
-        self.root=tk.Tk(); self.root.title("NERAL Training Center | Obsidian V4.4"); self.root.geometry("1180x900"); self.root.minsize(980,720); self.root.configure(bg="#0b1120")
+        self.root=tk.Tk(); self.root.title("NERAL Training Center"); self.root.geometry("1180x900"); self.root.minsize(980,720); self.root.configure(bg="#0b1120")
         self.build(); self.root.protocol("WM_DELETE_WINDOW",self.close)
         if not cpu_only: self.telemetry.start()
         self.root.after(100,self.refresh)
@@ -305,18 +320,20 @@ class App:
             self.add_benchmark(e)
         if k=="status":
             self.status.set(str(e.get("status","Training")))
-            available=bool(e.get("pause_resume_enabled"))
+            if self.data.get("model_id"):
+                self.root.title("NERAL Training Center | "+str(self.data["model_id"]))
+            available=bool(self.data.get("pause_resume_enabled"))
             managed=bool(self.data.get("managed_pause"))
             phase=e.get("status")
             self.note.set("Pause at a checkpoint boundary." if available else "Unavailable: this run has no resumable checkpoint policy.")
             if not available:
                 self.data["checkpoint_status"]="Disabled: no checkpoint policy for this run"
-            self.pause.state(["!disabled"] if available else ["disabled"])
+            self.pause.state(["!disabled"] if available and phase=="training" else ["disabled"])
             self.game.state(["!disabled"] if managed and available and phase=="training" else ["disabled"])
             self.resume.state(["disabled"])
             if phase in ("paused","game_ready"):
                 self.pause.state(["disabled"])
-                self.resume.state(["!disabled"] if available else ["disabled"])
+                self.resume.state(["!disabled"] if available and managed else ["disabled"])
                 if managed:
                     self.note.set("VRAM release confirmed." if e.get("vram_release_confirmed") else "Worker stopped. CPU mode.")
     def read(self):
