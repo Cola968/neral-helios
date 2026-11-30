@@ -91,6 +91,21 @@ class CheckpointBindingTests(unittest.TestCase):
 
 
 class WorkerSafetyRegressionTests(unittest.TestCase):
+    def test_worker_remembers_authenticated_parent_pause(self):
+        from types import SimpleNamespace
+        gate=StepLossGate(lambda *args: True, 100)
+        control=SimpleNamespace(should_save=False,should_training_stop=False)
+        gate.optimizer_step_end(52,9000,control)
+        gate.logged(52,{"loss":0.5},control)
+        self.assertTrue(gate.pause_requested)
+        self.assertTrue(control.should_save)
+        self.assertTrue(control.should_training_stop)
+        self.assertTrue(validate_continuous_segment_end(52,100,pause_requested=gate.pause_requested))
+
+    def test_stale_quality_stop_does_not_authorize_early_exit(self):
+        with self.assertRaises(GateError):
+            validate_continuous_segment_end(52,100,quality_stopped_at=50)
+
     def test_continuous_canary_exact_segment_target_is_valid(self):
         self.assertTrue(validate_continuous_segment_end(52,52))
 
