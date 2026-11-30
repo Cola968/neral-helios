@@ -799,8 +799,7 @@ class LocalBackend:
                                     else:
                                         self.session.record_batch(examples,tokens)
                                 m=self.session.metrics(int(message["step"]),500,logs.get("epoch"),logs)
-                                if not progress_valid:
-                                    m["progress_counters_valid"]=False
+                                m["progress_counters_valid"]=progress_valid
                                 self.session.emit("metrics",**m)
                                 self.session.log(f"step {m['global_step']}/500 loss={m['loss']} grad_norm={m['gradient_norm']} lr={m['learning_rate']}",metrics=m)
                         elif kind=="dev_eval":
