@@ -1,0 +1,40 @@
+{
+  "status": "quarantined_candidate_pool_not_training_ready",
+  "training_authorized": false,
+  "rows": 2000,
+  "counts": {
+    "math": 900,
+    "self_correction": 600,
+    "logic": 300,
+    "code": 140,
+    "retention": 60
+  },
+  "base_generator_families": 56,
+  "labeled_families": 76,
+  "reference_types": {
+    "exact_rational": 1800,
+    "sandbox_function": 80,
+    "exact_json": 120
+  },
+  "programming_test_vectors": 1360,
+  "unique_prompt_hashes": 2000,
+  "synthetic_wrong_drafts": 600,
+  "duplicate_rejections": 37,
+  "external_rows_imported": 0,
+  "model_attempts": 0,
+  "preference_pairs": 0,
+  "byte_identical_regeneration": true,
+  "partial_index_max_5gram_containment": 0.5673076923076923,
+  "protected_coverage_complete": false,
+  "missing_public_sources": 9,
+  "dataset_sha256": "58ce99460c969570dd8646002455be6246a672c99cb3055b5609b47af08787c7",
+  "generator_sha256": "fde03e8947d8e32f139a084e51252a7022837f4d91c342483f472471c412b49a",
+  "archive_filename": "NERAL_V48_2000_Task_Candidates.zip",
+  "archive_sha256": "519ddbe8b22d6db661f1b1d0017f597b2b6063833d83e8d057f8d7033545337b",
+  "limitations": [
+    "Generated task variants only; no external source records downloaded or admitted.",
+    "Partial older hash index only; complete native V4.7 and holdout screening required.",
+    "Native tokenizer, local sandbox/model binding and independent difficulty/semantic review pending.",
+    "Archive with actual private candidate tasks is provided separately in chat; not committed."
+  ]
+}
