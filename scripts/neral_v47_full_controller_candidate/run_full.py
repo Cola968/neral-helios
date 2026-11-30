@@ -322,6 +322,7 @@ def run(args):
             pause_requested=lambda: session.command() in ("pause", "game"))
         state = controller.run()
         while state.get("status") == "paused":
+            session.suspend_clock()
             session.emit("status", status="paused", global_step=state["step"],
                          pause_resume_enabled=True, managed_pause=True,
                          checkpoint_status="Complete checkpoint hashed; Stable restored")
