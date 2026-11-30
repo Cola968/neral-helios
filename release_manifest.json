@@ -1,0 +1,331 @@
+{
+  "checks": {
+    "absolute_private_paths_remaining": false,
+    "benchmark_tasks_included": false,
+    "credentials_found": false,
+    "model_weights_included": false,
+    "private_training_data_included": false,
+    "raw_model_responses_included": false
+  },
+  "files": [
+    {
+      "bytes": 42603,
+      "kind": "source",
+      "path": "scripts/neral_qlora_train_peft.py",
+      "sha256": "08061ba2650baa47f618e98316021671d2d71dc070ea3ba596fa2496534c52e9"
+    },
+    {
+      "bytes": 25177,
+      "kind": "source",
+      "path": "scripts/neral_training_center.py",
+      "sha256": "40583043ac551b9ede6356763b98a7d65676cdff2324183170fa89b097dfe1fe"
+    },
+    {
+      "bytes": 6527,
+      "kind": "source",
+      "path": "scripts/neral_training_checkpoint_policy.py",
+      "sha256": "35d3f80e1a4c50a1c250f4e2fd97ddc9c7fe13c92fd33457862bbb60709320e6"
+    },
+    {
+      "bytes": 10861,
+      "kind": "source",
+      "path": "scripts/neral_v47_balance.py",
+      "sha256": "0070ba82fdfb74f2c048e2bf8c4f86051774c2f94b641c5a19fce2b5203225cf"
+    },
+    {
+      "bytes": 22010,
+      "kind": "source",
+      "path": "scripts/neral_v47_continuous_eval.py",
+      "sha256": "cf9fbeba9b6994b0bd9a516b2f4594149dfbbe32fd2e4e69ab97086f7e206a78"
+    },
+    {
+      "bytes": 18620,
+      "kind": "source",
+      "path": "scripts/neral_v47_data.py",
+      "sha256": "4d946882182cb0af242d32f7d1d3226f2b823327cf50df04335cd9273d09eefb"
+    },
+    {
+      "bytes": 7026,
+      "kind": "source",
+      "path": "scripts/neral_v47_dev_inference.py",
+      "sha256": "0dfa5ad5032920bf227f7365ad143e0d389fa95a837b156a574667bd0d96cfac"
+    },
+    {
+      "bytes": 12953,
+      "kind": "source",
+      "path": "scripts/neral_v47_gpu_probe.py",
+      "sha256": "960de1f8d24139019bfa8f82a1b815c6fc7c8fb4d3b3180bc2df46562ac13fe4"
+    },
+    {
+      "bytes": 5377,
+      "kind": "source",
+      "path": "scripts/neral_v47_loss.py",
+      "sha256": "6d0f8e3c2752964f146d95087987fe3092bbe848597ddeaf099dfc4c874283b8"
+    },
+    {
+      "bytes": 10261,
+      "kind": "source",
+      "path": "scripts/neral_v47_luna.py",
+      "sha256": "ddef448d8d34e68020745e43f6e6655f26e96bc13f72d5a47dbd86af92d5e8f9"
+    },
+    {
+      "bytes": 10667,
+      "kind": "source",
+      "path": "scripts/neral_v47_pause.py",
+      "sha256": "436a52f86afd02db5300d71e471103a3d6661b712192a74ab218b001b31e6175"
+    },
+    {
+      "bytes": 5873,
+      "kind": "source",
+      "path": "scripts/neral_v47_preflight.py",
+      "sha256": "c0c50cd8eac56efcb2787fab20fedc3132e1b713a5b9f38e2a374e2a3b5fa04e"
+    },
+    {
+      "bytes": 10581,
+      "kind": "source",
+      "path": "scripts/neral_v47_regression.py",
+      "sha256": "412cb49e224a97b1702885c9a343a7f3860f75e75e09b1db71af471d829e89f5"
+    },
+    {
+      "bytes": 16220,
+      "kind": "source",
+      "path": "scripts/neral_v47_run_gate.py",
+      "sha256": "5cc6ae5c43a4157b78f428868a0cbd2f96ddba009cad1d5634422b5d6e003806"
+    },
+    {
+      "bytes": 7960,
+      "kind": "regression_test",
+      "path": "tests/test_neral_training_center.py",
+      "sha256": "26b892bedf74b5af60064d44769eef30de15fca9aeaf8c87b929772a0ddda3dd"
+    },
+    {
+      "bytes": 5509,
+      "kind": "regression_test",
+      "path": "tests/test_neral_training_resume_v44.py",
+      "sha256": "c5984474d75b6380cb2774417a4439797505b3bc39ae89dfb61ff052ad38b01c"
+    },
+    {
+      "bytes": 7603,
+      "kind": "regression_test",
+      "path": "tests/test_neral_v47_pause.py",
+      "sha256": "840ec4ecd9b56fdb6f40591ad8352271057074b078136e0f33e0c7ae39e66c34"
+    },
+    {
+      "bytes": 12565,
+      "kind": "regression_test",
+      "path": "tests/test_neral_v47_scale.py",
+      "sha256": "6c211932aea1488261c6e3fd931ba402150ad4a2c6cd0da94ddf1e1efabcf8bd"
+    },
+    {
+      "bytes": 3565,
+      "kind": "regression_test",
+      "path": "tests/test_neral_v47_cpu_dataset.py",
+      "sha256": "1453e617f55c03dca6401bde0ee416168d1a77861001d728e34a6b356e6bcdf3"
+    },
+    {
+      "bytes": 2887,
+      "kind": "regression_test",
+      "path": "tests/test_neral_v47_luna.py",
+      "sha256": "75146e10a2950bed2d70cdbc7df8fb472f6cff21cb8886fed6f4942dd05c2272"
+    },
+    {
+      "bytes": 36,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/__init__.py",
+      "sha256": "989f1187926570db9e95fbe8d6e88796c076866644df8b44cfadb9b59e681c58"
+    },
+    {
+      "bytes": 8376,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/controller.py",
+      "sha256": "43bcf467a274bef393a85c14364ba30d0ad551b39fc09e80b79c2252d64179ff"
+    },
+    {
+      "bytes": 63676,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/local_backend.py",
+      "sha256": "e3b380265794ba6f3b65badca64752b95dced16895ca80a3fc446c7a5b5ad552"
+    },
+    {
+      "bytes": 711,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/preflight_process.py",
+      "sha256": "ffc1db93673f388d091ab66c9442163e517cd7bceb7d4ef85b520286c7448597"
+    },
+    {
+      "bytes": 6135,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/README.md",
+      "sha256": "826faa4bf90859bd8ec5dd4170dab2cc4d9c2966cccff40a9a5ea2c790a8a596"
+    },
+    {
+      "bytes": 23436,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/resume_continuous_windows.py",
+      "sha256": "c477a1aa12cbda18ad725976a06185ca79119d5adc5d1a156b6d647a5f8370a4"
+    },
+    {
+      "bytes": 28748,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/resume_wsl.py",
+      "sha256": "5a21eb1f160aa0fb143fd54d26334769834fe96ec968d190212fcfaded1b34f5"
+    },
+    {
+      "bytes": 19749,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/run_full.py",
+      "sha256": "2e4e2dd6b346f0a844200926b83d620ed933d5e6f703ed2a95b0859c4a16c0b6"
+    },
+    {
+      "bytes": 18404,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_continuous_windows.py",
+      "sha256": "a74660c047c2917eb731851b1f1c64527dc413e2c0d18db879f355eb524afc95"
+    },
+    {
+      "bytes": 5795,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_controller.py",
+      "sha256": "840a18891061cece52303131ad75e2c79f430016646a24a6ffbfa813e8a26906"
+    },
+    {
+      "bytes": 4012,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_cpu_backend.py",
+      "sha256": "7b6c749b8eefafe0800958af5e3ec5f1d7c9c495d4f1590a91cf43f2b523c39d"
+    },
+    {
+      "bytes": 13115,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_local_backend.py",
+      "sha256": "40b09afc5b704183115bfa2079e3b44a86fa1cbfe88682a367595efc48ca3140"
+    },
+    {
+      "bytes": 6318,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_reference_gate.py",
+      "sha256": "ea0a538125ad223054c906c13a0979e6926243263f1ba06aae96a12255316990"
+    },
+    {
+      "bytes": 3273,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_resume_wsl_order.py",
+      "sha256": "2444e23b7310915b7be036de1dc728e1b04af88b4b85256d19a956356c0286c4"
+    },
+    {
+      "bytes": 3706,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_run_full_manifest_paths.py",
+      "sha256": "792ab6604a1e3419d7ace65c97056fee437acc97ed1fb679ed6b2f99a4ad68ad"
+    },
+    {
+      "bytes": 3749,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_wddm_gate_integration.py",
+      "sha256": "f21a4742bba7a16e52eaf3353553053afa00d0c16d3ca771fc085391006ab933"
+    },
+    {
+      "bytes": 9615,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_wddm_idle_alternative.py",
+      "sha256": "631fa3d2f051f2ddb2ef34b6027d1275aec26bc47ec5a230c2ab6b8587c9aef4"
+    },
+    {
+      "bytes": 4311,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_wddm_memory_proposal.py",
+      "sha256": "e31074007e7b9e3c4d4387eda9f21805582a9a537828f9dc42350a486608e0e4"
+    },
+    {
+      "bytes": 2919,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_wddm_release.py",
+      "sha256": "875ecd5bafcd9dfa47329e3945f12fc032b8a905e062a456cd2b4491b598e8cf"
+    },
+    {
+      "bytes": 8169,
+      "kind": "regression_test",
+      "path": "scripts/neral_v47_full_controller_candidate/test_wddm_windows.py",
+      "sha256": "54b30924b1aa11cfb2b5e6afe92c3a322799b03a25751371f6cb5696ceda7e1c"
+    },
+    {
+      "bytes": 379,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/vram_probe.py",
+      "sha256": "30b3f55f1993437ba97b91f7afd77b10b333092a2190d867aea8e6ef0c8583a2"
+    },
+    {
+      "bytes": 16953,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/wddm_idle_alternative.py",
+      "sha256": "fc039b7bf8a2b015a34a0eb35ad5779a273e525ad24bc5f02ffef78622738fb3"
+    },
+    {
+      "bytes": 6668,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/wddm_memory_proposal.py",
+      "sha256": "adbcbd96aa168f099c79d352f72114fe12399db689e03ad5745d1cf5a865c29d"
+    },
+    {
+      "bytes": 4674,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/wddm_release.py",
+      "sha256": "fe933f4534d9d26b41d6b118dd9f3760c9ea949e5cb6458683b6eeec4cc81af5"
+    },
+    {
+      "bytes": 14707,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/wddm_windows.py",
+      "sha256": "b4378eb0d6d26709ceb15de316f71aad5f4ed42eb6736d40fda551d66510c6fa"
+    },
+    {
+      "bytes": 4168,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/worker_process.py",
+      "sha256": "37f79f8a0804fe1a3f79bda720f39f3301f340cb5c317cdab7248cc80b79b4d1"
+    },
+    {
+      "bytes": 6727,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/wsl_platform.py",
+      "sha256": "2099ab3ba4b93c73626618f08f24f8792339cd657ed4ce24eec068578b128f48"
+    },
+    {
+      "bytes": 3199,
+      "kind": "source",
+      "path": "scripts/neral_v47_full_controller_candidate/wsl_release.py",
+      "sha256": "0aaf01ebe1ea4b0421d74c77014a192ae861f9b3008f89d8a42a3e3a0cc665c7"
+    },
+    {
+      "bytes": 28779,
+      "kind": "metrics_or_documentation",
+      "path": "metrics/evaluations_by_domain_and_checkpoint.json",
+      "sha256": "f525d969018a2e27bbffbd9804265cb9626985124b917e9da2381005351a00e1"
+    },
+    {
+      "bytes": 1505,
+      "kind": "metrics_or_documentation",
+      "path": "metrics/run_summary.json",
+      "sha256": "9974a3ad77652ffc35645391ae8f92d4e0051a215ed87e9eb39f2a6b0c79192a"
+    },
+    {
+      "bytes": 24677,
+      "kind": "metrics_or_documentation",
+      "path": "metrics/technical_diagnostics.json",
+      "sha256": "51e7f7e4efec688f5d60b226e0770e145e7783dcf9a766ca5f2969849ac9103a"
+    },
+    {
+      "bytes": 272843,
+      "kind": "metrics_or_documentation",
+      "path": "metrics/training_steps.json",
+      "sha256": "52617ace5a6be0be7938112b58114586e8005061539c32e16c3bf0826e62639a"
+    },
+    {
+      "bytes": 1528,
+      "kind": "documentation",
+      "path": "README.md",
+      "sha256": "d6bbf2e849cf19e172abb259ac9d8681588e68939efa5043e948646d4dae9080"
+    }
+  ],
+  "scope": "sanitized V4.7 training infrastructure snapshot"
+}

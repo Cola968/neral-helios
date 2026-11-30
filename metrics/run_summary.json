@@ -1,0 +1,29 @@
+{
+  "absolute_vram_limit_mib": 10752,
+  "baseline_manifest_sha256": "e13467183c0ac39e68e16c265a13a74642daedc382de82686e7682c2f93eb4da",
+  "cpu_regression_tests_passed": 57,
+  "dataset_sha256": "17d312cd96771e8a4537c27f73a0d75348ffdcb4a3a3796ccf629155ce65add8",
+  "evaluation_peak_vram_mib": 9944,
+  "evaluation_records": 10,
+  "final_adapter_sha256": "b3d881195c7b83121200bc97360402860fcc93224548770a1839cfc6f0d2e6b7",
+  "final_checkpoint_component_hashes": {
+    "adapter_config.json": "36ddcc8804701eccda4c83193ad4f6ae09146452ca6ae2e0ece851d84770f93c",
+    "adapter_model.safetensors": "b3d881195c7b83121200bc97360402860fcc93224548770a1839cfc6f0d2e6b7",
+    "optimizer.pt": "61e5048311ca3a89c84e1712bc9268c6c16ff37bd586c7e9097abc4feb28e5d5",
+    "rng_state.pth": "065b14de0d74cf3dbb866980b54cf1e0cf8d614e95c6bd534e91a41e4a50dc50",
+    "sampler_state.json": "4977ee066f14f4b68a6bae4e894a51388e5f143293b470ebd9686a1ce652f229",
+    "scheduler.pt": "6809ec22cd56129d851235362d0c0e1ed67276e9927cac3df9915d7135170b38",
+    "trainer_state.json": "fd1e0f7bbf19271318c24332cb4599d9afc4499203df36e9c67beb623843cc30"
+  },
+  "optimizer_steps": 500,
+  "qualified_vram_target_mib": 10502,
+  "resumed_from_step": 200,
+  "run_id": "v47-full-2026-11-30",
+  "segment_metric_records": 16,
+  "start_gate_conservative_free_mib": 11107,
+  "start_gate_samples": 3,
+  "start_gate_telemetry_spread_mib": 201,
+  "status": "completed",
+  "step_metric_records": 500,
+  "training_peak_vram_mib": 9088
+}
