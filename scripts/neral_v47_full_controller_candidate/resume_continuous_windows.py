@@ -376,10 +376,25 @@ def run(args):
         raise
     finally:
         if pause_attempted:
-            if stable_status != 200:
-                status = run_full.restore_stable(out)
-                if status != 200:
-                    raise GateError("Stable recovery did not return observed HTTP 200")
+            # Never spawn another Stable launcher when a prior attempt is unconfirmed.
+            # Preserve the original training exception and record recovery separately.
+            from scripts.neral_training_recovery import should_attempt_recovery
+            from scripts.neral_v47_run_gate import health
+            active_error = os.sys.exc_info()[0] is not None
+            status = health()
+            attempted = bool(getattr(backend, "stable_restore_attempted", False))
+            recovery_error = getattr(backend, "stable_restore_error", None)
+            if should_attempt_recovery(status, attempted):
+                try:
+                    status = run_full.restore_stable(out)
+                except Exception as exc:
+                    recovery_error = type(exc).__name__ + ": " + str(exc)
+            current = read_json(out / "run-manifest.json")
+            current.update(stable_http_status=status, stable_restored=status==200,
+                           stable_restore_error=recovery_error)
+            atomic_json(out / "run-manifest.json", current)
+            if status != 200 and not active_error:
+                raise GateError("Stable recovery did not return observed HTTP 200")
 
 
 def main():
