@@ -391,6 +391,7 @@ class StepLossGate:
         self.target = target
         self.on_metrics = on_metrics
         self.pending = None
+        self.pause_requested = False
 
     def optimizer_step_end(self, step, peak_mib, control):
         if self.pending is not None:
@@ -411,6 +412,7 @@ class StepLossGate:
         _, peak_mib = self.pending
         self.pending = None
         pause = self.on_step(step, float(loss), peak_mib)
+        self.pause_requested = bool(pause)
         if pause or step >= self.target:
             control.should_save = True
             control.should_training_stop = True
@@ -433,7 +435,7 @@ def validate_continuous_segment_end(global_step, target_step, quality_stopped_at
         raise GateError("Continuous segment step values must be integers")
     if global_step > target_step:
         raise GateError("Continuous worker crossed its requested segment boundary")
-    if global_step < target_step and quality_stopped_at is None and not pause_requested:
+    if global_step < target_step and quality_stopped_at != global_step and not pause_requested:
         raise GateError("Continuous Trainer stopped before its requested segment boundary")
     return True
 
@@ -1091,8 +1093,9 @@ class LocalBackend:
             torch.cuda.synchronize()
             if cb.checkpoint is None or int(cb.checkpoint.name.split("-")[-1]) != result.global_step:
                 raise GateError("No complete checkpoint at the actual optimizer boundary")
-            if int(result.global_step) < target and not self._pause_requested(center):
-                raise GateError("Worker exited before requested segment boundary")
+            validate_continuous_segment_end(int(result.global_step), target,
+                backend.quality_stopped_at if integrated_evaluation else None,
+                pause_requested=cb.loss_gate.pause_requested)
             center.emit("segment_metrics",from_step=start,to_step=result.global_step,
                 loss=float(result.training_loss),duration_seconds=time.monotonic()-started,
                 trainable_parameters=trainable,peak_mib=max(samples+[self._watch_peak]),
@@ -1105,7 +1108,7 @@ class LocalBackend:
             if integrated_evaluation:
                 validate_continuous_segment_end(
                     int(result.global_step), target, backend.quality_stopped_at,
-                    pause_requested=self._pause_requested(center))
+                    pause_requested=cb.loss_gate.pause_requested)
             return cb.checkpoint
         finally:
             trainer_obj = locals().get("trainer")
