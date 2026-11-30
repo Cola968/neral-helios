@@ -326,14 +326,14 @@ class App:
             managed=bool(self.data.get("managed_pause"))
             phase=e.get("status")
             self.note.set("Pause at a checkpoint boundary." if available else "Unavailable: this run has no resumable checkpoint policy.")
-            if not available:
+            if phase=="training" and not available and not e.get("checkpoint_status"):
                 self.data["checkpoint_status"]="Disabled: no checkpoint policy for this run"
             self.pause.state(["!disabled"] if available and phase=="training" else ["disabled"])
             self.game.state(["!disabled"] if managed and available and phase=="training" else ["disabled"])
             self.resume.state(["disabled"])
             if phase in ("paused","game_ready"):
                 self.pause.state(["disabled"])
-                self.resume.state(["!disabled"] if available and managed else ["disabled"])
+                self.resume.state(["!disabled"] if available else ["disabled"])
                 if managed:
                     self.note.set("VRAM release confirmed." if e.get("vram_release_confirmed") else "Worker stopped. CPU mode.")
     def read(self):
@@ -354,9 +354,11 @@ class App:
         if step is not None: self.values["steps"].set(f"{step}/{total}" if total else str(step))
         self.values["epoch"].set(fmt(d.get("epoch"),2))
         ex,allx=d.get("examples_processed"),d.get("total_examples")
-        self.values["examples"].set(f"{ex}/{allx}" if ex is not None and allx is not None else fmt(ex))
+        counters_valid=d.get("progress_counters_valid",True)
+        self.values["examples"].set((f"{ex}/{allx}" if ex is not None and allx is not None else fmt(ex)) if counters_valid else "-- (unavailable)")
         for key,source,dig in (("tokens","tokens_per_second",1),("loss","loss",5),("lr","learning_rate",7),("grad","gradient_norm",4)):
             self.values[key].set(fmt(d.get(source),dig))
+        if not counters_valid: self.values["tokens"].set("--")
         self.values["elapsed"].set(duration(d.get("elapsed_seconds"))); self.values["remaining"].set(duration(d.get("eta_seconds")))
         g=self.telemetry.snapshot(); used,totalm=g.get("vram_used_mib"),g.get("vram_total_mib")
         self.values["vram"].set(f"{fmt(used)}/{fmt(totalm)} MiB" if used is not None and totalm is not None else "Unavailable")
