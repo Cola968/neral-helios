@@ -110,4 +110,40 @@ class Tests(unittest.TestCase):
         self.assertTrue(state['stable_restored'])
         self.assertEqual(self.backend.restored,1)
 
+    def test_evaluation_failure_preserves_latest_verified_checkpoint(self):
+        def fail(*args):
+            raise OSError("synthetic evaluation failure")
+        self.backend.evaluate=fail
+        with self.assertRaises(GateError):
+            self.controller().run()
+        state=json.loads((self.root/'run'/'controller_state.json').read_text())
+        self.assertEqual(state['step'],100)
+        self.assertEqual(state['pending_evaluation_step'],100)
+        self.assertEqual(state['checkpoint_hashes'],self.controller().hashes(self.root/'run'/'checkpoint-100',100))
+        self.assertEqual(state['status'],'failed')
+
+    def test_restore_failure_preserves_completed_training_status(self):
+        self.backend.restore_stable=lambda:False
+        with self.assertRaises(GateError):
+            self.controller().run()
+        state=json.loads((self.root/'run'/'controller_state.json').read_text())
+        self.assertEqual(state['step'],500)
+        self.assertEqual(state['training_status'],'completed')
+        self.assertFalse(state['stable_restored'])
+        self.assertEqual(state['status'],'failed')
+
+    def test_long_worker_interval_keeps_evaluation_boundaries(self):
+        c=Controller(self.data,self.root/'run',self.policy,self.backend,self.baselines,
+                     worker_interval=100)
+        r=c.run()
+        self.assertEqual(self.backend.segments,[(i,i+100) for i in range(0,500,100)])
+        self.assertEqual(self.backend.evals,[(25,f'checkpoint-{i}') for i in range(100,501,100)])
+        self.assertEqual(r['identity']['worker_interval'],100)
+        self.assertEqual(r['step'],500)
+
+    def test_unsafe_worker_interval_is_rejected(self):
+        with self.assertRaises(GateError):
+            Controller(self.data,self.root/'run',self.policy,self.backend,self.baselines,
+                       worker_interval=75)
+
 if __name__=='__main__': unittest.main()
