@@ -488,6 +488,8 @@ class LocalBackend:
         self.last_worker_error = None
         self.reference_contract = None
         self.reference_evaluation_bindings = []
+        self.stable_restore_attempted = False
+        self.stable_restore_error = None
 
     def preflight(self):
         sample = external_paired_sample()
@@ -1163,7 +1165,10 @@ class LocalBackend:
 
     def restore_stable(self):
         from scripts.neral_v47_run_gate import restore
+        self.stable_restore_attempted = True
+        self.stable_restore_error = None
         try:
             return restore(self.output) == 200
-        except BaseException:
+        except Exception as exc:
+            self.stable_restore_error = type(exc).__name__ + ": " + str(exc)
             return False
