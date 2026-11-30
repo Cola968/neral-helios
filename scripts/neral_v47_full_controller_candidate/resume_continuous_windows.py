@@ -345,6 +345,21 @@ def run(args):
         manifest["training_started"] = True
         atomic_json(out / "run-manifest.json", manifest)
         state = controller.run(resume=True)
+        while state.get("status") == "paused":
+            session.suspend_clock()
+            session.emit("status", status="paused", global_step=state["step"],
+                pause_resume_enabled=True, managed_pause=True,
+                checkpoint_status="Verified checkpoint; training stopped; Stable restored")
+            while session.command() != "resume":
+                time.sleep(.5)
+            if health() != 200:
+                raise GateError("Stable is not healthy before resumed maintenance")
+            backend.stable_restore_attempted = False
+            backend.stable_restore_error = None
+            run_full.stop_stable()
+            resumed_gate = collect_wddm_start_gate(wddm_luid)
+            atomic_json(out / f"wddm-ui-resume-step-{state['step']}.json", resumed_gate)
+            state = controller.run(resume=True)
         final_step = int(state.get("step", 0))
         if final_step not in range(100, 501):
             raise GateError("Controller returned an invalid global optimizer step")
@@ -355,8 +370,12 @@ def run(args):
         stable_status = 200 if health() == 200 else None
         if stable_status != 200:
             raise GateError("Stable recovery did not return observed HTTP 200")
+        session.suspend_clock()
+        session.emit("status",status="training_complete",global_step=final_step,
+            pause_resume_enabled=False,managed_pause=False,
+            checkpoint_status=f"Verified checkpoint: step {final_step}; Stable healthy")
         final_manifest = read_json(out / "run-manifest.json")
-        final_manifest.update(status=state["status"], training_started=True,
+        final_manifest.update(status=state["status"], training_status=state["training_status"], training_started=True,
             optimizer_steps_completed=final_step, last_global_step=final_step,
             controller_state=state, reference_evaluation_bindings=list(backend.reference_evaluation_bindings),
             post_train_gpu=external_paired_sample(), stable_http_status=stable_status,
@@ -372,14 +391,39 @@ def run(args):
         if backend is not None:
             current["reference_evaluation_bindings"] = list(backend.reference_evaluation_bindings)
             current["last_worker_error"] = backend.last_worker_error
+            state_path = out / "controller" / "controller_state.json"
+            if state_path.is_file():
+                controller_state = read_json(state_path)
+                current["controller_state"] = controller_state
+                current["last_verified_step"] = controller_state.get("step")
+                current["training_status"] = controller_state.get("training_status")
+            if backend.session is not None:
+                backend.session.suspend_clock()
+                backend.session.emit("status",status="stopped_with_error",
+                    pause_resume_enabled=False,managed_pause=False)
         atomic_json(out / "run-manifest.json", current)
         raise
     finally:
         if pause_attempted:
-            if stable_status != 200:
-                status = run_full.restore_stable(out)
-                if status != 200:
-                    raise GateError("Stable recovery did not return observed HTTP 200")
+            # Never spawn another Stable launcher when a prior attempt is unconfirmed.
+            # Preserve the original training exception and record recovery separately.
+            from scripts.neral_training_recovery import should_attempt_recovery
+            from scripts.neral_v47_run_gate import health
+            active_error = os.sys.exc_info()[0] is not None
+            status = health()
+            attempted = bool(getattr(backend, "stable_restore_attempted", False))
+            recovery_error = getattr(backend, "stable_restore_error", None)
+            if should_attempt_recovery(status, attempted):
+                try:
+                    status = run_full.restore_stable(out)
+                except Exception as exc:
+                    recovery_error = type(exc).__name__ + ": " + str(exc)
+            current = read_json(out / "run-manifest.json")
+            current.update(stable_http_status=status, stable_restored=status==200,
+                           stable_restore_error=recovery_error)
+            atomic_json(out / "run-manifest.json", current)
+            if status != 200 and not active_error:
+                raise GateError("Stable recovery did not return observed HTTP 200")
 
 
 def main():

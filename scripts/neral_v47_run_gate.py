@@ -100,7 +100,9 @@ def restore(output):
     start=subprocess.STARTUPINFO()
     start.dwFlags|=subprocess.STARTF_USESHOWWINDOW
     start.wShowWindow=0
-    with (output/"stable.stdout.log").open("xb") as stdout,(output/"stable.stderr.log").open("xb") as stderr:
+    from scripts.neral_training_recovery import new_recovery_log_dir
+    logs = new_recovery_log_dir(output)
+    with (logs/"stable.stdout.log").open("xb") as stdout,(logs/"stable.stderr.log").open("xb") as stderr:
         child=subprocess.Popen([str(STABLE_PY),"-B",str(SERVE),"--port",str(PORT)],
             cwd=SERVE.parent,stdin=subprocess.DEVNULL,stdout=stdout,stderr=stderr,startupinfo=start,
             creationflags=subprocess.CREATE_NEW_CONSOLE|subprocess.CREATE_NEW_PROCESS_GROUP)

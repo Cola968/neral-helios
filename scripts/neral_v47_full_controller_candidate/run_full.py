@@ -322,6 +322,7 @@ def run(args):
             pause_requested=lambda: session.command() in ("pause", "game"))
         state = controller.run()
         while state.get("status") == "paused":
+            session.suspend_clock()
             session.emit("status", status="paused", global_step=state["step"],
                          pause_resume_enabled=True, managed_pause=True,
                          checkpoint_status="Complete checkpoint hashed; Stable restored")
@@ -329,6 +330,8 @@ def run(args):
                 time.sleep(.5)
             if health() != 200:
                 raise GateError("Stable is not healthy before resumed maintenance")
+            backend.stable_restore_attempted = False
+            backend.stable_restore_error = None
             stop_stable(); stable_paused = True
             sample = external_paired_sample()
             memory = assess_directional_sample(sample)
@@ -358,13 +361,22 @@ def run(args):
         raise
     finally:
         if should_restore_after_stop(pause_attempted, stable_paused, health()):
-            status = restore_stable(controller_root)
-            if status != 200:
-                raise GateError("Stable restore did not return observed HTTP 200")
+            from scripts.neral_training_recovery import should_attempt_recovery
+            active_error = sys.exc_info()[0] is not None
+            status = health()
+            attempted = bool(getattr(backend, "stable_restore_attempted", False))
+            recovery_error = getattr(backend, "stable_restore_error", None)
+            if should_attempt_recovery(status, attempted):
+                try:
+                    status = restore_stable(controller_root)
+                except Exception as exc:
+                    recovery_error = type(exc).__name__ + ": " + str(exc)
             if failure_record.is_file():
                 record=read_json(failure_record)
-                record["stable_restored_http"]=status
+                record.update(stable_restored_http=status, stable_restore_error=recovery_error)
                 atomic_json(failure_record,record)
+            if status != 200 and not active_error:
+                raise GateError("Stable restore did not return observed HTTP 200")
 
 
 def main():

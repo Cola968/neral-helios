@@ -391,6 +391,7 @@ class StepLossGate:
         self.target = target
         self.on_metrics = on_metrics
         self.pending = None
+        self.pause_requested = False
 
     def optimizer_step_end(self, step, peak_mib, control):
         if self.pending is not None:
@@ -411,6 +412,7 @@ class StepLossGate:
         _, peak_mib = self.pending
         self.pending = None
         pause = self.on_step(step, float(loss), peak_mib)
+        self.pause_requested = bool(pause)
         if pause or step >= self.target:
             control.should_save = True
             control.should_training_stop = True
@@ -433,7 +435,7 @@ def validate_continuous_segment_end(global_step, target_step, quality_stopped_at
         raise GateError("Continuous segment step values must be integers")
     if global_step > target_step:
         raise GateError("Continuous worker crossed its requested segment boundary")
-    if global_step < target_step and quality_stopped_at is None and not pause_requested:
+    if global_step < target_step and quality_stopped_at != global_step and not pause_requested:
         raise GateError("Continuous Trainer stopped before its requested segment boundary")
     return True
 
@@ -488,6 +490,8 @@ class LocalBackend:
         self.last_worker_error = None
         self.reference_contract = None
         self.reference_evaluation_bindings = []
+        self.stable_restore_attempted = False
+        self.stable_restore_error = None
 
     def preflight(self):
         sample = external_paired_sample()
@@ -697,6 +701,16 @@ class LocalBackend:
     def train(self, start, target, previous, output, on_step, pending_evaluation_state=None):
         """Run one segment in an isolated process and verify memory after exit."""
         output=Path(output)
+        from scripts.neral_training_progress import SegmentProgress
+        progress = SegmentProgress(start_step=start, accumulation=10)
+        progress_valid = True
+        if self.session:
+            self.session.examples = start*10
+            if self.session.started is None:
+                self.session.begin(500,1,start_step=start,model_id="Obsidian V4.7")
+            else:
+                self.session.emit("status",status="training",global_step=start,
+                    pause_resume_enabled=True,managed_pause=self.session.managed_pause)
         proc_dir=output/"worker-processes"/f"segment-{start:03d}-{target:03d}"
         if proc_dir.exists() or proc_dir.is_symlink():
             raise GateError("Refusing to overwrite a GPU worker process record")
@@ -774,8 +788,18 @@ class LocalBackend:
                         message=json.loads(raw.decode("utf-8")); kind=message.get("type")
                         if kind=="metrics":
                             if self.session:
-                                m=self.session.metrics(int(message["step"]),500,
-                                    message.get("logs",{}).get("epoch"),message.get("logs",{}))
+                                logs=message.get("logs",{})
+                                if progress_valid:
+                                    try:
+                                        examples,tokens=progress.accept(message["step"],
+                                            logs.get("_segment_examples"),logs.get("_segment_tokens"))
+                                    except ValueError:
+                                        progress_valid=False
+                                        self.session.log("Worker progress counters unavailable; no unmeasured token counts credited.",level="WARNING")
+                                    else:
+                                        self.session.record_batch(examples,tokens)
+                                m=self.session.metrics(int(message["step"]),500,logs.get("epoch"),logs)
+                                m["progress_counters_valid"]=progress_valid
                                 self.session.emit("metrics",**m)
                                 self.session.log(f"step {m['global_step']}/500 loss={m['loss']} grad_norm={m['gradient_norm']} lr={m['learning_rate']}",metrics=m)
                         elif kind=="dev_eval":
@@ -930,14 +954,28 @@ class LocalBackend:
         if self.session:
             center = self.session
 
+        segment_examples=0
+        segment_tokens=0
+
+        def report_metrics(step, logs):
+            if on_metrics is not None:
+                on_metrics(step, dict(logs, _segment_examples=segment_examples,
+                                      _segment_tokens=segment_tokens))
+
         class OrderedTrainer(AssistantTokenWindowMixin, Trainer):
             loss_implementation = staticmethod(chunked_qwen_answer_loss)
             def _get_train_sampler(self, train_dataset=None):
                 from torch.utils.data import SequentialSampler
                 return SequentialSampler(train_dataset if train_dataset is not None else self.train_dataset)
             def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+                nonlocal segment_examples, segment_tokens
                 batch = dict(inputs); batch.pop("row_id", None)
-                center.record_batch(1, int(batch["attention_mask"].sum().item()))
+                examples_in_batch=int(batch["attention_mask"].shape[0])
+                tokens_in_batch=int(batch["attention_mask"].sum().item())
+                segment_examples += examples_in_batch
+                segment_tokens += tokens_in_batch
+                if on_metrics is None:
+                    center.record_batch(examples_in_batch,tokens_in_batch)
                 result = super().compute_loss(model,batch,return_outputs,num_items_in_batch)
                 loss, outputs = split_compute_loss_result(result, return_outputs)
                 return (loss, outputs) if return_outputs else loss
@@ -964,7 +1002,7 @@ class LocalBackend:
         class Segment(TrainerCallback):
             checkpoint = None
             def __init__(self):
-                self.loss_gate = StepLossGate(on_step, target,on_metrics=on_metrics)
+                self.loss_gate = StepLossGate(on_step, target,on_metrics=report_metrics if on_metrics is not None else None)
             def on_train_begin(self, args, state, control, **kw):
                 offload_frozen_input_embedding(kw["model"].get_base_model())
                 torch.cuda.empty_cache()
@@ -1044,7 +1082,8 @@ class LocalBackend:
             log_callback.on_step_end = lambda *a, **k: None
             log_callback.on_save = lambda *a, **k: None
             log_callback.on_train_end = lambda *a, **k: None
-            trainer.add_callback(log_callback)
+            if on_metrics is None:
+                trainer.add_callback(log_callback)
             if previous is not None:
                 from scripts.neral_v47_pause import validate_checkpoint
                 validate_checkpoint(previous,self.expected)
@@ -1053,8 +1092,9 @@ class LocalBackend:
             torch.cuda.synchronize()
             if cb.checkpoint is None or int(cb.checkpoint.name.split("-")[-1]) != result.global_step:
                 raise GateError("No complete checkpoint at the actual optimizer boundary")
-            if int(result.global_step) < target and not self._pause_requested(center):
-                raise GateError("Worker exited before requested segment boundary")
+            validate_continuous_segment_end(int(result.global_step), target,
+                backend.quality_stopped_at if integrated_evaluation else None,
+                pause_requested=cb.loss_gate.pause_requested)
             center.emit("segment_metrics",from_step=start,to_step=result.global_step,
                 loss=float(result.training_loss),duration_seconds=time.monotonic()-started,
                 trainable_parameters=trainable,peak_mib=max(samples+[self._watch_peak]),
@@ -1067,7 +1107,7 @@ class LocalBackend:
             if integrated_evaluation:
                 validate_continuous_segment_end(
                     int(result.global_step), target, backend.quality_stopped_at,
-                    pause_requested=self._pause_requested(center))
+                    pause_requested=cb.loss_gate.pause_requested)
             return cb.checkpoint
         finally:
             trainer_obj = locals().get("trainer")
@@ -1094,8 +1134,19 @@ class LocalBackend:
     def _pause_requested(session):
         return session.command() in ("pause", "game")
 
+    def report_checkpoint(self, step):
+        if self.session:
+            try:
+                self.session.emit("checkpoint",global_step=step,
+                    checkpoint_status=f"Verified checkpoint: step {step}")
+            except OSError as exc:
+                self.last_telemetry_error=type(exc).__name__
+
     def evaluate(self, n, checkpoint):
         """Run genuine, separate Dev inference with a real adapter checkpoint."""
+        if self.session:
+            self.session.emit("status",status=f"evaluating_dev_{n}",
+                pause_resume_enabled=True,managed_pause=self.session.managed_pause)
         result_dir = self.output / "evaluation"
         result_dir.mkdir(exist_ok=True)
         out = result_dir / f"dev{n}-step-{Path(checkpoint).name.split('-')[-1]}.json"
@@ -1141,6 +1192,9 @@ class LocalBackend:
             raw_base_matches_frozen=True, candidate_count=len(mapped),
             candidate_correct=sum(mapped.values()), peak_vram_mib=peak)
         self.reference_evaluation_bindings.append(binding)
+        if self.session:
+            self.session.record_benchmark(f"Dev-{n}",sum(mapped.values()),len(mapped),
+                suite_sha256=suite_hash,model_id=f"Obsidian V4.7 step {binding['step']}")
         return mapped, peak
 
     def _run_dev(self, suite, checkpoint, out, identity_path=None):
@@ -1163,7 +1217,10 @@ class LocalBackend:
 
     def restore_stable(self):
         from scripts.neral_v47_run_gate import restore
+        self.stable_restore_attempted = True
+        self.stable_restore_error = None
         try:
             return restore(self.output) == 200
-        except BaseException:
+        except Exception as exc:
+            self.stable_restore_error = type(exc).__name__ + ": " + str(exc)
             return False
