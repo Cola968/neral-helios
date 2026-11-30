@@ -133,6 +133,8 @@ class Controller:
                             checkpoint_seconds=checkpoint_seconds)
                 state.setdefault('phase_timings',[]).append(timing)
                 write_json(statefile,state)
+                report_checkpoint=getattr(self.backend,'report_checkpoint',None)
+                if report_checkpoint is not None: report_checkpoint(step)
                 if step%100==0:
                     started=time.monotonic()
                     state['evaluations'][str(step)]=self.evaluate(step,checkpoint)
