@@ -3,6 +3,7 @@ import argparse, json, math, os, re, shutil, subprocess, tempfile, time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
+from recovery import inspect_run
 
 FIELDS={'step','global_step','loss','train_loss','eval_loss','learning_rate','grad_norm','tokens_per_second','steps_per_second','train_steps_per_second','epoch','accuracy'}
 def number(v):
@@ -96,7 +97,8 @@ def collect(root, *, gpu=True, stale_after=120, log_name='train.log'):
     return {'schema':1,'observed_at':time.time(),'state':status,'metric_age_seconds':age,
             'metric_source':source.name if source else None,'step':step,'target':target,
             'history':[{k:number(v) for k,v in r.items() if k in FIELDS} for r in rows[-100:]],
-            'gpu':hardware,'diagnostics':diagnose(rows,lines,hardware),'local_log_tail':lines}
+            'gpu':hardware,'diagnostics':diagnose(rows,lines,hardware),'local_log_tail':lines,
+            'evaluation':inspect_run(root/'evaluation.sqlite',stale_after=stale_after)}
 
 def safe_export(s):
     # Numeric metric allowlist and fixed diagnostic codes only; never export raw logs, paths or prompts.
@@ -104,6 +106,8 @@ def safe_export(s):
     result['history']=[{k:number(v) for k,v in r.items() if k in FIELDS} for r in s.get('history',[])]
     result['gpu']={k:number(v) for k,v in s['gpu'].items() if k in {'index','free_mib','used_mib','total_mib','utilization_pct','temperature_c','power_w'}} if s.get('gpu') else None
     result['diagnostics']=[{k:d[k] for k in ('code','level','action','source')} for d in s.get('diagnostics',[])]
+    ev=s.get('evaluation')
+    result['evaluation']={k:ev.get(k) for k in ('state','heartbeat_age_seconds','total','completed','correct','error_code')} if ev else None
     return result
 
 def atomic_json(path,value):
