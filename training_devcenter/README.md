@@ -40,3 +40,20 @@ For a real remote diagnosis, ChatGPT needs the connected private repository and 
 5. Start training only after actual GPU/quality gates pass. If errors occur, inspect the diagnostic code and matching local log, reproduce in isolation, fix and test before retrying. No blind package updates or automatic retraining.
 
 This contribution does not demonstrate a training speedup or a successful Windows/GPU run. The separate previous training engine remains unchanged.
+
+## Additional preflight integrity and Trainer integration
+
+The optional preflight_integrity.py checks an explicit trusted JSON manifest containing files (relative path to SHA-256 mapping) and packages (distribution name to exact version mapping). Pin these values from a known-good checkpoint and environment, never generate expected hashes from potentially damaged files immediately before validation. Include adapter/model artifacts, tokenizer/config, dataset and exact resume records as applicable. Run:
+
+    python preflight_integrity.py --root "D:/PATH/TO/ARTIFACTS" --manifest "D:/PATH/TO/TRUSTED-MANIFEST.json"
+
+Missing or mismatched pins fail with exit status 2. Hashing large files costs disk I/O; run before GPU work, not during it. A pass establishes only the explicitly pinned artifacts, not compatibility or training readiness.
+
+If the actual local trainer is a Hugging Face Trainer, add the development-center directory to its import path and attach the callback before training:
+
+    from trainer_hooks import create_callback
+    trainer.add_callback(create_callback(run_dir))
+
+Use the existing pinned logging cadence or choose one after measuring overhead. The callback appends only allowlisted numeric metrics on global rank zero and does not change model/trainer control. It does not invent tokens/s and marks nonfinite metrics without invalid JSON. Do not mix multiple writers into the same metrics file. Confirm compatibility with the actual installed Transformers version in a local smoke run. API reference: https://huggingface.co/docs/transformers/en/main_classes/callback .
+
+24 CPU unit tests pass in the Composio sandbox; four earlier HTTP smoke checks passed with the original monitor. Actual Windows, GPU, private repository connectivity, browser rendering and the real Trainer callback remain to be verified locally. No original development-center UI has been replaced.

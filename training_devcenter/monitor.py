@@ -64,7 +64,8 @@ def diagnose(rows, lines, gpu):
     for code,level,pattern,action in RULES:
         if any(re.search(pattern,line,re.I) for line in lines):
             out.append({'code':code,'level':level,'action':action,'source':'log_tail'})
-    if any(type(r.get(k)) in (int,float) and number(r[k]) is None for r in rows for k in FIELDS):
+    if (any(type(r.get(k)) in (int,float) and number(r[k]) is None for r in rows for k in FIELDS)
+        or any(isinstance(r.get('nonfinite_fields'),list) and any(isinstance(k,str) and k in FIELDS for k in r['nonfinite_fields']) for r in rows)):
         if not any(x['code']=='NONFINITE' for x in out):
             out.append({'code':'NONFINITE','level':'critical','action':'Nichtendliche Metrik; Loss, Gradienten und Daten prüfen.','source':'metrics'})
     if gpu and number(gpu.get('free_mib')) is not None and gpu['free_mib']<1024:
